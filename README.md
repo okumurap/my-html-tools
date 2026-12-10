@@ -266,6 +266,8 @@ python3 -m http.server 8000
 4. `assets/js/catalog.js` の `tools` に一覧データを登録し、このREADMEのアプリ一覧にリンクと概要を追加します。一覧の構造を変えない限り、ルートの `index.html` へのリンク直書きは不要です。
 5. PCとスマートフォンの両方で表示と操作を確認します。
 
+一覧カードには `assets/thumbnails/<app-name>.svg` のサムネイルを表示します。任意で登録でき、未登録時は共通画像を表示します。コンパクト表示では画像を読み込みません。
+
 パスはGitHub Pagesで動作するよう、`./tools/example-tool/` のような相対パスを使用します。
 
 作業ルールは [AGENTS.md](AGENTS.md) と [tools/AGENTS.md](tools/AGENTS.md)、テストの実行方法は [tests/README.md](tests/README.md)、雛形は [開発参考資料](docs/development-reference.md) を参照してください。
