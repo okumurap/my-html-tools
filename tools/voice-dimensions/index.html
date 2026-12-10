@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="測定した寸法を声で順番に記録する、My HTML Toolsの公開テスト。">
+<title>声で寸法メモ｜My HTML Tools</title>
+<link rel="stylesheet" href="./style.css">
+<script src="./app.js" defer></script>
+</head>
+<body>
+<main>
+<nav><a href="../../">← My HTML Tools</a><span>公開テスト</span></nav>
+<header>
+<p class="eyebrow">MEASUREMENT LOG</p>
+<h1>声で寸法メモ</h1>
+<p>ワークを縦に、測定箇所を横に。数字を一つずつ言うと、聞き取った値を読み上げて次のマスに進みます。</p>
+</header>
+<section class="panel" aria-label="記録設定">
+<form id="setup" class="setup">
+<label>ワーク数<input id="rows" type="number" min="1" max="50" required value="3"></label>
+<label>測定箇所数<input id="cols" type="number" min="1" max="20" required value="3"></label>
+<button>表に反映</button>
+</form>
+<p class="hint">最初は 3 ワーク × 3 箇所。単位は mm です。</p>
+</section>
+<section class="panel capture" aria-labelledby="target">
+<div class="summary"><span>次に入力するマス</span><span id="progress">0 / 9</span></div>
+<h2 id="target">ワーク 1 / 箇所 1</h2>
+<p id="last" class="last">まだ記録がありません</p>
+<div class="controls">
+<button type="button" id="voice" class="primary" aria-pressed="false">🎙 音声入力を開始</button>
+<button type="button" id="undo">1つ戻す</button>
+</div>
+<p class="state" id="state" role="status" aria-live="polite">「さんじゅういち てん きゅう はち」のように話してください。</p>
+<form id="manual" class="manual">
+<input id="value" aria-label="寸法を手入力（mm）" inputmode="decimal" placeholder="例：31.980" autocomplete="off" maxlength="32" required>
+<button>記録</button>
+</form>
+</section>
+<section class="panel" aria-labelledby="table-title">
+<div class="summary"><h2 id="table-title">記録表</h2><span>単位：mm</span></div>
+<p class="hint">マスをタップして入力位置を変更・上書きできます。</p>
+<div class="table-frame" tabindex="0" role="region" aria-label="寸法記録表（横にスクロールできます）">
+<table id="grid" aria-label="寸法記録"></table>
+</div>
+<div class="actions">
+<button type="button" id="demo">ダミー値を1件入れる</button>
+<button type="button" id="csv">CSV保存</button>
+<button type="button" id="reset">記録をクリア</button>
+</div>
+</section>
+<footer>
+<p id="storage-note" hidden>このブラウザでは記録を自動保存できません。必要ならCSVで保存してください。</p>
+<p>実データではなくダミー寸法で試してください。このページは記録や録音を独自サーバーに送信せず、記録はこのブラウザに保存します。音声認識はブラウザの機能を使うため、端末外で処理されることがあります。</p>
+<p>iPhoneではSafariの通常タブでお試しください。音声が使えない場合は手入力できます。</p>
+</footer>
+</main>
+</body>
+</html>
