@@ -48,7 +48,8 @@
     catch (_) { $('storage-note').hidden = false; }
   };
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const hasVoice = Boolean(Recognition && window.speechSynthesis && window.SpeechSynthesisUtterance);
+  const hasVoice = Boolean(Recognition);
+  const hasReadback = Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance);
   let running = false, listening = null, reading = null, drainTimer = 0;
   const label = i => 'ワーク ' + (Math.floor(i / cols) + 1) + ' / 箇所 ' + (i % cols + 1);
   const orderedEmpty = i => {
@@ -66,7 +67,7 @@
     $('voice').disabled = !hasVoice || (active < 0 && !running);
     $('voice').textContent = running ? '■ 音声入力を停止' : '🎙 音声入力を開始';
     $('voice').setAttribute('aria-pressed',String(running));
-    $('value').disabled = active < 0;
+    $('value').disabled = $('keyboard-voice').disabled = active < 0;
     $('manual').querySelector('button').disabled = $('demo').disabled = active < 0;
     document.querySelectorAll('#grid button[data-index]').forEach(b => {
       const i = Number(b.dataset.index), value = matrix[Math.floor(i/cols)][i%cols];
@@ -97,7 +98,15 @@
   const stop = (message, cancelSpeech = true) => {
     running = false;
     if (cancelSpeech && reading) { clearTimeout(reading.timer); reading = null; window.speechSynthesis.cancel(); }
-    if (listening) { listening.ignored = true; try { listening.rec.abort(); } catch (_) {} }
+    if (listening && !listening.ignored) {
+      const token = listening;
+      token.ignored = true;
+      clearTimeout(token.responseTimer);
+      clearTimeout(drainTimer);
+      // Some browsers never send onend after abort. Let the user retry.
+      drainTimer = setTimeout(() => { if (listening === token) listening = null; }, 1500);
+      try { token.rec.abort(); } catch (_) {}
+    }
     sync();
     if (message) status(message);
   };
@@ -117,6 +126,7 @@
     listen();
   };
   const readValue = value => {
+    if (!hasReadback) { next(); return; }
     let u;
     try { u = new SpeechSynthesisUtterance(value.replace('.', '点').replace(/^-/,'マイナス')); }
     catch (_) { stop('読み上げを開始できませんでした。記録表から続けられます。'); return; }
@@ -143,7 +153,16 @@
     const token = {rec,target:active,accepted:'',ignored:false};
     listening = token;
     status('マイクを準備中…');
+    token.responseTimer = setTimeout(() => {
+      if (listening !== token || !running || token.ignored || token.accepted) return;
+      stop('音声認識から応答がありません。再開するか「キーボードのマイクで入力」を使ってください。');
+    }, 12000);
     rec.onstart = () => { if (listening===token && running) status('聞き取り中です。数字を一つどうぞ。'); };
+    rec.onspeechend = () => {
+      if (listening !== token || !running || token.ignored || token.accepted) return;
+      // Explicitly request the final result once speech has ended.
+      try { rec.stop(); } catch (_) {}
+    };
     rec.onerror = e => {
       if (listening !== token || token.ignored) return;
       stop(e.error === 'not-allowed' || e.error === 'service-not-allowed'
@@ -157,28 +176,40 @@
       const value = parse(result[0]?.transcript);
       if (!value) { stop('数字を一つだけ聞き取れませんでした。位置は変えていません。音声を再開するか手入力してください。'); return; }
       token.accepted = value;
+      clearTimeout(token.responseTimer);
       // Read only after onend confirms the recognition session has stopped.
-      try { rec.stop(); } catch (_) {}
       clearTimeout(drainTimer);
       drainTimer = setTimeout(() => {
         if (listening !== token || !running) return;
         stop('マイクを停止できませんでした。値はまだ記録していません。',false);
       },3500);
+      try { rec.stop(); } catch (_) {}
     };
     rec.onend = () => {
       if (listening !== token) return;
-      listening = null; clearTimeout(drainTimer);
+      listening = null; clearTimeout(drainTimer); clearTimeout(token.responseTimer);
       if (!running || token.ignored) return;
       if (!token.accepted) { stop('聞き取りが終了しました。音声入力を再開するか手入力してください。'); return; }
       commit(token.accepted);
       status('読み上げ中です。次の数字は読み上げが終わってから。');
       readValue(token.accepted);
     };
-    try { rec.start(); } catch (_) { listening = null; stop('音声入力を開始できません。手入力で続けられます。'); }
+    try { rec.start(); } catch (_) { clearTimeout(token.responseTimer); listening = null; stop('音声入力を開始できません。手入力で続けられます。'); }
   };
 
+  const keyboardVoice = document.createElement('button');
+  keyboardVoice.type = 'button';
+  keyboardVoice.id = 'keyboard-voice';
+  keyboardVoice.textContent = 'キーボードのマイクで入力';
+  $('manual').after(keyboardVoice);
+  keyboardVoice.addEventListener('click', () => {
+    stop('キーボードのマイクで数字を話し、表示された値を確認して記録してください。');
+    $('value').inputMode = 'text';
+    $('value').focus();
+  });
+  $('value').addEventListener('blur', () => { $('value').inputMode = 'decimal'; });
   $('rows').value = rows; $('cols').value = cols; buildGrid();
-  if (!hasVoice) status('このブラウザでは音声入力・読み上げを使えません。手入力かダミー値で試せます。');
+  if (!hasVoice) status('このブラウザではアプリのマイクを使えません。キーボードのマイクか手入力で続けられます。');
   $('voice').addEventListener('click', () => {
     if (running) { stop('音声入力を停止しました。'); return; }
     if (listening) { status('マイクを停止中です。しばらく待って、開き直すか手入力してください。'); return; }
